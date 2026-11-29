@@ -43,18 +43,20 @@ function owbn_dues_status_fetch( string $slug ) {
 	if ( '' === $key ) {
 		return null;
 	}
-
-	$response = wp_remote_get( 'https://council.owbn.net/wp-json/owbn-dues/v1/status?slug=' . rawurlencode( $slug ), array(
-		'timeout' => 8,
-		'headers' => array( 'x-api-key' => $key ),
-	) );
-
-	if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+	if ( false !== get_transient( $cache_key . '_down' ) ) {
 		return null;
 	}
 
-	$data = json_decode( wp_remote_retrieve_body( $response ), true );
+	$response = wp_remote_get( 'https://council.owbn.net/wp-json/owbn-dues/v1/status?slug=' . rawurlencode( $slug ), array(
+		'timeout' => 5,
+		'headers' => array( 'x-api-key' => $key ),
+	) );
+
+	$data = ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) )
+		? null
+		: json_decode( wp_remote_retrieve_body( $response ), true );
 	if ( ! is_array( $data ) ) {
+		set_transient( $cache_key . '_down', 1, MINUTE_IN_SECONDS );
 		return null;
 	}
 
@@ -78,6 +80,48 @@ function owbn_dues_status_years( array $status ): array {
 		}
 	}
 	return $out;
+}
+
+/**
+ * The payment history rows from a fetched status, newest year first as council sends them. Empty when council sends none; null when it
+ * sends no history at all (an older council), so a page can tell "no payments yet" from "not known".
+ *
+ * @return array<int,array{year:int,status:string,amount_paid:float,currency:string,paid_on:string}>|null
+ */
+function owbn_dues_status_history( array $status ): ?array {
+	if ( ! isset( $status['history'] ) || ! is_array( $status['history'] ) ) {
+		return null;
+	}
+	$allowed = array( 'paid', 'waived', 'pending', 'partial' );
+	$out     = array();
+	foreach ( $status['history'] as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$year   = (int) ( $row['year'] ?? 0 );
+		$st     = (string) ( $row['status'] ?? '' );
+		if ( $year < 1990 || $year > 2200 || ! in_array( $st, $allowed, true ) ) {
+			continue;
+		}
+		$currency = strtoupper( (string) ( $row['currency'] ?? '' ) );
+		$paid_on  = (string) ( $row['paid_on'] ?? '' );
+		$out[]    = array(
+			'year'        => $year,
+			'status'      => $st,
+			'amount_paid' => max( 0.0, (float) ( $row['amount_paid'] ?? 0 ) ),
+			'currency'    => 1 === preg_match( '/^[A-Z]{3}$/', $currency ) ? $currency : 'USD',
+			'paid_on'     => 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $paid_on ) ? $paid_on : '',
+		);
+	}
+	return $out;
+}
+
+/**
+ * A status colour that reads on a white page: the admin green and the admin amber are too light or too close to it for text there.
+ */
+function owbn_dues_status_public_color( string $color ): string {
+	$map = array( '#00a32a' => '#1e6b2f' );
+	return $map[ $color ] ?? $color;
 }
 
 /**
@@ -133,6 +177,18 @@ function owbn_dues_status_render_meta_box( WP_Post $post ): void {
 		return;
 	}
 
+	owbn_dues_status_render_body( $status );
+}
+
+/**
+ * Prints a fetched status: paid-through year, a payment waiting for confirmation, whether the chronicle is current, the billing year and the
+ * two after it, and the last payment date. The chronicle edit screen's box and the chronicle's public page both print it.
+ *
+ * @param array $status Status from owbn_dues_status_fetch().
+ * @param bool  $public True on the public page, where the status colours are darkened to read on white.
+ */
+function owbn_dues_status_render_body( array $status, bool $public = false ): void {
+	$tone    = $public ? 'owbn_dues_status_public_color' : 'strval';
 	$pending = array_map( 'intval', (array) ( $status['pending_years'] ?? array() ) );
 
 	if ( $status['paid_through'] ) {
@@ -142,12 +198,12 @@ function owbn_dues_status_render_meta_box( WP_Post $post ): void {
 			esc_html( (string) $status['paid_through'] )
 		);
 	} elseif ( ! $pending ) {
-		echo '<p><strong style="color:#d63638;">' . esc_html__( 'No dues paid on record.', 'owbn-chronicle-manager' ) . '</strong></p>';
+		echo '<p><strong style="color:' . esc_attr( $tone( '#d63638' ) ) . ';">' . esc_html__( 'No dues paid on record.', 'owbn-chronicle-manager' ) . '</strong></p>';
 	}
 
 	if ( $pending ) {
 		echo '<div style="background:#fff8e5;border-left:4px solid #dba617;padding:6px 10px;margin:8px 0;">';
-		echo '<p style="margin:0 0 4px;"><strong style="color:#8a5a00;">' . esc_html__( 'Payment received, pending confirmation', 'owbn-chronicle-manager' ) . '</strong></p>';
+		echo '<p style="margin:0 0 4px;"><strong style="color:' . esc_attr( $tone( '#8a5a00' ) ) . ';">' . esc_html__( 'Payment received, pending confirmation', 'owbn-chronicle-manager' ) . '</strong></p>';
 		printf(
 			'<p style="margin:0 0 4px;">%s %s</p>',
 			esc_html( _n( 'Year:', 'Years:', count( $pending ), 'owbn-chronicle-manager' ) ),
@@ -166,7 +222,8 @@ function owbn_dues_status_render_meta_box( WP_Post $post ): void {
 
 	if ( ! $status['current'] && ! in_array( (int) $status['billing_year'], $pending, true ) ) {
 		printf(
-			'<p style="color:#d63638;">%s</p>',
+			'<p style="color:%s;">%s</p>',
+			esc_attr( $tone( '#d63638' ) ),
 			esc_html( sprintf( __( 'Not current for %d.', 'owbn-chronicle-manager' ), (int) $status['billing_year'] ) )
 		);
 	}
@@ -181,7 +238,7 @@ function owbn_dues_status_render_meta_box( WP_Post $post ): void {
 				'<li style="display:flex;justify-content:space-between;gap:8px;margin:0;padding:3px 0;border-bottom:1px solid #f0f0f1;"><span>%1$s%2$s</span><strong style="color:%3$s;">%4$s</strong></li>',
 				esc_html( (string) $row['year'] ),
 				0 === $i ? ' <span style="color:#646970;">' . esc_html__( '(current)', 'owbn-chronicle-manager' ) . '</span>' : '',
-				esc_attr( $color ),
+				esc_attr( $tone( $color ) ),
 				esc_html( $label )
 			);
 		}
