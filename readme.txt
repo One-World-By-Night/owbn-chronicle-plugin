@@ -2,7 +2,7 @@
 
 The organizational directory for One World by Night. Manages chronicle and coordinator records as structured WordPress content.
 
-Version: 2.19.1
+Version: 2.20.0
 Deployed to: council.owbn.net, chronicles.owbn.net (network-activated on both)
 
 ## What It Does
@@ -32,6 +32,11 @@ Staff role sync is bidirectional -- updating a chronicle's HST field grants that
 - Network-activated on WordPress multisite
 
 ## Changelog
+
+### 2.20.0
+
+- A chronicle's public detail page ends with a Payment History section: the year, status, amount and date paid of every dues payment, waiver or payment waiting for confirmation, newest year first, read from council.owbn.net with the same key as the dues box. It needs owbn-entities 1.1.12 and shows only on a site that holds the dues key. Payer names, PayPal numbers and notes are not sent to this site.
+- The Chronicles list in wp-admin has a Type column: Full, Probationary or Satellite (with the parent chronicle's name).
 
 ### 2.19.1
 
