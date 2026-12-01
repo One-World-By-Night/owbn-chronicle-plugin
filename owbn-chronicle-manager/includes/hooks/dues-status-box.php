@@ -231,7 +231,7 @@ function owbn_dues_status_render_body( array $status, bool $public = false ): vo
 	$years = owbn_dues_status_years( $status );
 	if ( $years ) {
 		echo '<p style="margin:10px 0 4px;"><strong>' . esc_html__( 'Dues by year:', 'owbn-chronicle-manager' ) . '</strong></p>';
-		echo '<ul style="margin:0 0 8px;padding:0;list-style:none;">';
+		echo '<ul style="margin:0 0 8px;padding:0;list-style-type:none;">';
 		foreach ( $years as $i => $row ) {
 			list( $label, $color ) = owbn_dues_status_year_label( $row['status'], 0 === $i );
 			printf(

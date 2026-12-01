@@ -2,7 +2,7 @@
 
 The organizational directory for One World by Night. Manages chronicle and coordinator records as structured WordPress content.
 
-Version: 2.20.0
+Version: 2.20.1
 Deployed to: council.owbn.net, chronicles.owbn.net (network-activated on both)
 
 ## What It Does
@@ -32,6 +32,10 @@ Staff role sync is bidirectional -- updating a chronicle's HST field grants that
 - Network-activated on WordPress multisite
 
 ## Changelog
+
+### 2.20.1
+
+- New gateway route POST /owbn/v1/chronicles/{slug}/payment-history answers with the chronicle's Payment History section exactly as its own page draws it, so www.owbn.net and other sites that show chronicles from here can show it too. Read-only gateway keys may call it; a slug that is no chronicle here gets 404.
 
 ### 2.20.0
 
