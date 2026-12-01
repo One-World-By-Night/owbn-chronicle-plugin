@@ -2,7 +2,7 @@
 
 The organizational directory for One World by Night. Manages chronicle and coordinator records as structured WordPress content.
 
-Version: 2.20.1
+Version: 2.20.2
 Deployed to: council.owbn.net, chronicles.owbn.net (network-activated on both)
 
 ## What It Does
@@ -32,6 +32,10 @@ Staff role sync is bidirectional -- updating a chronicle's HST field grants that
 - Network-activated on WordPress multisite
 
 ## Changelog
+
+### 2.20.2
+
+- In dark mode, the Payment History statuses (Paid, Payment pending, Unpaid and the rest) keep a colour instead of all turning the page's text colour: each takes the dark version of its colour that WP Dark Mode works out. The small stylesheet that does it is marked so WP Dark Mode leaves it alone.
 
 ### 2.20.1
 

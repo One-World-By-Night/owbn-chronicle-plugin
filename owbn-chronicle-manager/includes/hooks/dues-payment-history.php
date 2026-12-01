@@ -12,6 +12,39 @@ defined( 'ABSPATH' ) || exit;
 add_filter( 'owc_chronicle_detail_bottom', 'owbn_dues_history_section', 10, 2 );
 add_action( 'rest_api_init', 'owbn_dues_history_register_route' );
 add_filter( 'owbn_gateway_read_routes', 'owbn_dues_history_read_route' );
+add_filter( 'style_loader_tag', 'owbn_dues_history_dark_tag', 10, 2 );
+
+/**
+ * Loads the stylesheet that keeps the status colours in dark mode, printed at once when the page head is already out.
+ */
+function owbn_dues_history_dark_style(): void {
+	if ( ! wp_style_is( 'owc-payment-history-dark', 'registered' ) ) {
+		wp_register_style(
+			'owc-payment-history-dark',
+			plugin_dir_url( dirname( __DIR__ ) ) . 'css/owc-payment-history-dark.css',
+			array(),
+			defined( 'OWBN_CM_VERSION' ) ? OWBN_CM_VERSION : false
+		);
+	}
+	wp_enqueue_style( 'owc-payment-history-dark' );
+	if ( did_action( 'wp_head' ) ) {
+		wp_print_styles( 'owc-payment-history-dark' );
+	}
+}
+
+/**
+ * Marks the dark-mode stylesheet's link with the class wp-dark-mode-ignore, so WP Dark Mode does not rewrite it.
+ *
+ * @param string $tag    The link tag.
+ * @param string $handle The stylesheet handle.
+ * @return string
+ */
+function owbn_dues_history_dark_tag( $tag, $handle ) {
+	if ( 'owc-payment-history-dark' !== $handle || false !== strpos( (string) $tag, 'wp-dark-mode-ignore' ) ) {
+		return $tag;
+	}
+	return preg_replace( '/<link /', '<link class="wp-dark-mode-ignore" ', (string) $tag, 1 );
+}
 
 /**
  * Registers POST /owbn/v1/chronicles/{slug}/payment-history behind the gateway's own key check.
@@ -103,6 +136,7 @@ function owbn_dues_history_section( $html, $chronicle ): string {
 	if ( function_exists( 'owc_enqueue_vote_history_style' ) ) {
 		owc_enqueue_vote_history_style();
 	}
+	owbn_dues_history_dark_style();
 	$history = owbn_dues_status_history( $status );
 
 	ob_start();
